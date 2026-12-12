@@ -36,6 +36,9 @@ jobs:
         with:
           gradle-version: 8.9
 
+      - name: Compile tests first (fast failure)
+        run: gradle --no-daemon :app:assembleDebugAndroidTest
+
       - name: Run instrumented tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
