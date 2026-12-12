@@ -50,8 +50,6 @@ jobs:
           heap-size: 512M
           disable-animations: true
           script: |
-            mkdir -p ci-out
-            (while true; do adb pull /sdcard/Android/data/com.alghazi.pro.debug/files/ci/. ./ci-out/ >/dev/null 2>&1; sleep 4; done) &
             gradle --no-daemon :app:connectedDebugAndroidTest || echo FAILED > gradle_failed.txt
             adb logcat -d -s AndroidRuntime:E > logcat_errors.txt || true
 
@@ -59,7 +57,7 @@ jobs:
         if: always()
         run: |
           mkdir -p out
-          cp -r ci-out/. out/ 2>/dev/null || true
+          find app/build/outputs -path '*additional_test_output*' -type f -exec cp {} out/ \; 2>/dev/null || true
           cp logcat_errors.txt out/ 2>/dev/null || true
           find app/build/outputs/androidTest-results -name '*.xml' -exec cp {} out/ \; 2>/dev/null || true
           if [ -f gradle_failed.txt ]; then echo FAILED > out/RESULT.txt; else echo PASSED > out/RESULT.txt; fi

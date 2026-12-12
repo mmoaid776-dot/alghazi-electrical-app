@@ -10,7 +10,10 @@ import java.io.FileOutputStream
 object Ci {
     val ctx: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    val dir: File get() = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "ci").also { it.mkdirs() }
+    val dir: File get() {
+        val extra = try { InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") } catch (_: Throwable) { null }
+        return (if (extra != null) File(extra) else File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "ci")).also { it.mkdirs() }
+    }
 
     fun log(s: String) {
         try { File(dir, "log.txt").appendText(s + "\n") } catch (_: Exception) {}
