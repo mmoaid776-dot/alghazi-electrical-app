@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -47,7 +48,14 @@ class UiFlowTest {
     private fun tab(i: Int) { rule.onNodeWithTag("nav_$i").performClick(); rule.waitForIdle() }
 
     private fun waitText(t: String, timeout: Long = 20000) {
-        rule.waitUntil(timeout) { rule.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            rule.waitUntil(timeout) { rule.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: Throwable) {
+            Ci.log("TIMEOUT waiting for: $t")
+            try { Ci.log(rule.onRoot().printToString(80)) } catch (_: Throwable) {}
+            try { Ci.save("ui_TIMEOUT", rule.onRoot().captureToImage().asAndroidBitmap(), 720) } catch (_: Throwable) {}
+            throw e
+        }
     }
 
     private fun waitGone(t: String, timeout: Long = 30000) {

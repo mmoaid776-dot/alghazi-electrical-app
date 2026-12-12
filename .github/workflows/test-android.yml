@@ -50,8 +50,9 @@ jobs:
           heap-size: 512M
           disable-animations: true
           script: |
+            mkdir -p ci-out
+            (while true; do adb pull /sdcard/Android/data/com.alghazi.pro.debug/files/ci/. ./ci-out/ >/dev/null 2>&1; sleep 4; done) &
             gradle --no-daemon :app:connectedDebugAndroidTest || echo FAILED > gradle_failed.txt
-            adb pull /sdcard/Android/data/com.alghazi.pro.debug/files/ci ./ci-out || true
             adb logcat -d -s AndroidRuntime:E > logcat_errors.txt || true
 
       - name: Publish results to branch

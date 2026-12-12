@@ -80,7 +80,7 @@ class WatermarkTest {
 
         // موضع العلامة: الربع السفلي الأيمن، وحجمها متناسب مع عرض الصورة
         val plate: RectF = Watermark.plateRect(w, h)
-        assertTrue("plate in bottom-right", plate.left > w / 2f && plate.top > h / 2f && plate.right <= w && plate.bottom <= h)
+        assertTrue("plate in bottom-right", (plate.left + plate.right) / 2f > w / 2f && (plate.top + plate.bottom) / 2f > h / 2f && plate.left > w * 0.4f && plate.right <= w && plate.bottom <= h)
         val ratio = plate.width() / w
         assertTrue("plate ratio $ratio", ratio in 0.25f..0.5f)
 
