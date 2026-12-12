@@ -19,8 +19,9 @@ android {
         applicationId = "com.alghazi.pro"
         minSdk = 24
         targetSdk = 35
-        versionCode = 31
-        versionName = "3.0.1"
+        versionCode = 40
+        versionName = "4.0.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // التوقيع: من keystore.properties محلياً، أو من متغيرات البيئة في البناء السحابي (GitHub Actions)
@@ -67,4 +68,11 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.13.1")
+
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.10.01"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

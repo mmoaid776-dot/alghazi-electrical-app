@@ -65,6 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
@@ -85,6 +86,9 @@ import kotlin.random.Random
 
 object Session {
     var splashShown = false
+    var counted = false
+    /** يوقف الحركات اللانهائية (للاختبارات الآلية أو الأجهزة الضعيفة). */
+    var reduceMotion = false
 }
 
 data class EdReq(val id: String?, val type: String, val projectId: String)
@@ -135,7 +139,7 @@ fun Sparks(dark: Boolean) {
 @Composable
 fun NavBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPal.current
-    val items = listOf("home" to "الرئيسية", "folder" to "المشاريع", "receipt" to "الكشوف", "tools" to "الأدوات", "gear" to "الإعدادات")
+    val items = listOf("home" to "الرئيسية", "folder" to "المشاريع", "receipt" to "الكشوف", "tools" to "الأدوات", "chart" to "الإحصائيات", "gear" to "الإعدادات")
     val shape = RoundedCornerShape(28.dp)
     BoxWithConstraints(
         modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth().height(66.dp)
@@ -151,11 +155,11 @@ fun NavBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
             items.forEachIndexed { i, (ic, lb) ->
                 val sel = i == tab
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().bounceClick { onTab(i) },
+                    Modifier.weight(1f).fillMaxHeight().testTag("nav_$i").bounceClick { onTab(i) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     Ic(ic, 22.dp, if (sel) p.accent else p.muted)
-                    Text(lb, color = if (sel) p.accent else p.muted, fontSize = 10.5.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                    Text(lb, color = if (sel) p.accent else p.muted, fontSize = 10.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }
             }
         }
@@ -181,9 +185,16 @@ fun Root(repo: Repo) {
     var toastMsg by remember { mutableStateOf("") }
     var toastOn by remember { mutableStateOf(false) }
     var toastN by remember { mutableIntStateOf(0) }
+    var toastLabel by remember { mutableStateOf("") }
+    var toastAct by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var toolsMode by remember { mutableIntStateOf(0) }
+    val studio = remember { StudioState() }
 
-    fun toast(m: String) { toastMsg = m; toastOn = true; toastN++ }
-    LaunchedEffect(toastN) { if (toastN > 0) { delay(2300); toastOn = false } }
+    fun toast(m: String, label: String = "", a: (() -> Unit)? = null) {
+        toastMsg = m; toastLabel = label; toastAct = a; toastOn = true; toastN++
+    }
+    LaunchedEffect(toastN) { if (toastN > 0) { delay(if (toastAct != null) 6000 else 2300); toastOn = false } }
+    LaunchedEffect(repo.saveError) { if (repo.saveError) toast("تعذّر الحفظ على الهاتف، تحقق من المساحة المتاحة") }
 
     fun backupName(prefix: String) = prefix + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date()) + ".json"
 
@@ -192,14 +203,20 @@ fun Root(repo: Repo) {
             val text = try { ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } } catch (e: Exception) { null }
             val info = if (text == null) null else repo.peek(text)
             if (text == null || info == null) toast("الملف ليس نسخة احتياطية صالحة")
-            else confirm = ConfirmReq("استعادة النسخة؟", "ستُستبدل بياناتك الحالية بـ ${info.first} مشروع و ${info.second} كشف من النسخة.") {
-                if (repo.importJson(text)) toast("تمت الاستعادة بنجاح") else toast("فشلت الاستعادة")
+            else if (info.verified == false) toast("النسخة تالفة أو عُدّلت يدوياً، رُفضت الاستعادة لحماية بياناتك")
+            else confirm = ConfirmReq(
+                "استعادة النسخة؟",
+                "ستُستبدل بياناتك الحالية بـ ${info.projects} مشروع و ${info.reports} كشف." +
+                    (if (info.verified == true) "\nتم التحقق من سلامة النسخة ✓" else "\nنسخة قديمة بلا بصمة سلامة.") +
+                    "\nتُحفظ نسخة أمان من بياناتك الحالية قبل الاستعادة.",
+            ) {
+                if (repo.importJson(text)) toast("تمت الاستعادة بنجاح") else toast("فشلت الاستعادة، لم تتغير بياناتك")
             }
         }
     }
 
     val act = Actions(
-        goTab = { tab = it },
+        goTab = { tab = it; if (it == 3) toolsMode = 0 },
         editProject = { projSheet = it ?: "" },
         newReport = { t, pid -> editor = EdReq(null, t, pid) },
         editReport = { editor = EdReq(it, "", "") },
@@ -234,6 +251,12 @@ fun Root(repo: Repo) {
         },
         setupPin = { pinSetup = true },
         replayOnboarding = { onb = true },
+        undoable = { msg, action ->
+            val snap = repo.snapshot()
+            action()
+            toast(msg, "تراجع") { if (repo.restoreSnapshot(snap)) toast("تمت الاستعادة") else toast("تعذّر التراجع") }
+        },
+        openStudio = { toolsMode = 1; tab = 3 },
     )
 
     // نسخ احتياطي تلقائي أسبوعي (يُحفظ في التنزيلات)
@@ -250,7 +273,7 @@ fun Root(repo: Repo) {
     BackHandler(enabled = tab != 0) { tab = 0 }
 
     Box(Modifier.fillMaxSize().background(p.bg)) {
-        if (repo.fx) Sparks(p.dark)
+        if (repo.fx && !Session.reduceMotion) Sparks(p.dark)
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -273,7 +296,8 @@ fun Root(repo: Repo) {
                         0 -> HomeScreen(repo, act)
                         1 -> ProjectsScreen(repo, act)
                         2 -> ReportsScreen(repo, act, projectFilter) { projectFilter = it }
-                        3 -> ToolsScreen(repo, act)
+                        3 -> ToolsScreen(repo, act, toolsMode, { toolsMode = it }, studio)
+                        4 -> StatsScreen(repo, act)
                         else -> SettingsScreen(repo, act)
                     }
                 }
@@ -294,10 +318,17 @@ fun Root(repo: Repo) {
             exit = fadeOut(tween(250)),
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 100.dp, start = 24.dp, end = 24.dp),
         ) {
-            Text(
-                toastMsg, color = Color(0xFF1A1204), fontWeight = FontWeight.Bold, fontSize = 13.5.sp,
-                modifier = Modifier.shadow(10.dp, RoundedCornerShape(30.dp)).clip(RoundedCornerShape(30.dp)).background(Brush.horizontalGradient(GoldStops)).padding(horizontal = 20.dp, vertical = 11.dp),
-            )
+            Row(
+                Modifier.shadow(10.dp, RoundedCornerShape(30.dp)).clip(RoundedCornerShape(30.dp)).background(Brush.horizontalGradient(GoldStops)).padding(horizontal = 20.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(toastMsg, color = Color(0xFF1A1204), fontWeight = FontWeight.Bold, fontSize = 13.5.sp, modifier = Modifier.weight(1f, fill = false))
+                val ta = toastAct
+                if (toastLabel.isNotEmpty() && ta != null) Text(
+                    toastLabel, color = Color(0xFF3A2700), fontWeight = FontWeight.Black, fontSize = 14.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x33000000)).bounceClick { toastOn = false; ta() }.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
         }
 
         if (repo.locked) LockScreen(repo)

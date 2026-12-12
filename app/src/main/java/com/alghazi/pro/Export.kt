@@ -91,7 +91,8 @@ class ReportLayout(ctx: Context, private val r: Report) {
     private fun fill(c: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c; style = Paint.Style.FILL }
     private fun stroke(c: Int, w: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c; style = Paint.Style.STROKE; strokeWidth = w }
 
-    private val title = if (r.type == T_MAT) "كشف حصر المواد" else "كشف حصر النقاط الكهربائية"
+    private val title = (if (r.type == T_MAT) "كشف حصر المواد" else "كشف حصر النقاط الكهربائية") +
+        (if (r.no > 0) "  •  رقم " + fmtNo(r.no) else "")
 
     /* ───── الكتل ───── */
     private fun header(): Block {
@@ -336,6 +337,50 @@ object Files {
         }
     }
 
+    /** يحفظ صورة في معرض الصور (Pictures/Technical Center) كنسخة جديدة. يعيد رابطها أو null عند الفشل. */
+    fun saveImage(ctx: Context, src: File, mime: String, name: String): Uri? {
+        return try {
+            val safe = safeName(name)
+            if (Build.VERSION.SDK_INT >= 29) {
+                val v = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, safe)
+                    put(MediaStore.Images.Media.MIME_TYPE, mime)
+                    put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Technical Center")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: return null
+                ctx.contentResolver.openOutputStream(uri)?.use { os -> src.inputStream().use { it.copyTo(os) } } ?: return null
+                ctx.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+                uri
+            } else {
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Technical Center")
+                dir.mkdirs()
+                val f = File(dir, safe)
+                src.copyTo(f, true)
+                android.media.MediaScannerConnection.scanFile(ctx, arrayOf(f.path), arrayOf(mime), null)
+                Uri.fromFile(f)
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** مشاركة ملف موجود في الذاكرة المؤقتة (cache) عبر FileProvider. */
+    fun shareFile(ctx: Context, f: File, mime: String, title: String): Boolean {
+        return try {
+            val uri: Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+            val i = Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            ctx.startActivity(Intent.createChooser(i, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     fun shareText(ctx: Context, text: String, title: String) {
         val i = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -394,7 +439,9 @@ fun buildShareText(r: Report): String {
     val rows = aggregate(r).joinToString("\n") { "${it.name} — ${fmt(it.qty)} ${it.unit}" }
     return buildString {
         append(Brand.NAME).append('\n')
-        append(if (r.type == T_MAT) "كشف حصر مواد" else "كشف حصر نقاط").append('\n')
+        append(if (r.type == T_MAT) "كشف حصر مواد" else "كشف حصر نقاط")
+        if (r.no > 0) append(" — رقم ").append(fmtNo(r.no))
+        append('\n')
         append("العميل: ").append(r.client.ifBlank { "—" }).append('\n')
         append("المشروع: ").append(r.project.ifBlank { "—" }).append('\n')
         append("الموقع: ").append(r.location.ifBlank { "—" }).append('\n')

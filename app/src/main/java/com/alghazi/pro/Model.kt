@@ -64,6 +64,8 @@ data class Report(
     val sections: List<Section>,
     val created: Long,
     val updated: Long,
+    /** رقم الكشف التسلسلي التلقائي (0 = لم يُرقَّم بعد). */
+    val no: Int = 0,
 )
 
 data class AggRow(val name: String, val qty: Double, val unit: String)
@@ -72,6 +74,9 @@ data class AggRow(val name: String, val qty: Double, val unit: String)
 
 fun newId(): String =
     System.currentTimeMillis().toString(36) + Random.nextInt(1679616).toString(36)
+
+/** رقم الكشف بأربع خانات (0007). */
+fun fmtNo(n: Int): String = if (n <= 0) "—" else n.toString().padStart(4, '0')
 
 fun today(): String = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date())
 
@@ -201,6 +206,7 @@ object Codec {
                 sections = sections,
                 created = created,
                 updated = o.optLong("updated", created),
+                no = o.optInt("no", 0).coerceAtLeast(0),
             )
         }
     }
@@ -214,7 +220,7 @@ object Codec {
         .put("id", r.id).put("type", r.type).put("projectId", r.projectId)
         .put("client", r.client).put("project", r.project).put("location", r.location)
         .put("date", r.date).put("notes", r.notes)
-        .put("created", r.created).put("updated", r.updated)
+        .put("created", r.created).put("updated", r.updated).put("no", r.no)
         .put("sections", JSONArray().also { sa ->
             for (s in r.sections) {
                 sa.put(JSONObject().put("id", s.id).put("name", s.name).put("items", JSONArray().also { ia ->

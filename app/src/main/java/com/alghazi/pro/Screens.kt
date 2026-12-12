@@ -77,6 +77,8 @@ class Actions(
     val shareCard: () -> Unit,
     val setupPin: () -> Unit,
     val replayOnboarding: () -> Unit,
+    val undoable: (String, () -> Unit) -> Unit,
+    val openStudio: () -> Unit,
 )
 
 fun dateTime(ms: Long): String =
@@ -106,8 +108,9 @@ fun Meta(icon: String, text: String) {
 @Composable
 fun SpinBorder(enabled: Boolean, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val p = LocalPal.current
-    val inf = rememberInfiniteTransition(label = "spin")
-    val ang by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Restart), label = "ang")
+    val angState = if (enabled && !Session.reduceMotion) {
+        rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Restart), label = "ang")
+    } else null
     val inner = if (p.dark) Brush.verticalGradient(listOf(Color(0xFF16253A), Color(0xFF0A111B)))
     else Brush.verticalGradient(listOf(Color.White, Color(0xFFFBF5E4)))
     Box(
@@ -116,7 +119,7 @@ fun SpinBorder(enabled: Boolean, modifier: Modifier = Modifier, content: @Compos
             val d = hypot(size.width, size.height)
             val br = Brush.sweepGradient(listOf(Gold1, Gold2, Color(0x00D9AD45), Gold3, Gold1), c)
             onDrawBehind {
-                rotate(if (enabled) ang else 0f, c) {
+                rotate(angState?.value ?: 0f, c) {
                     drawRect(br, topLeft = Offset(c.x - d / 2f, c.y - d / 2f), size = Size(d, d))
                 }
             }
@@ -221,6 +224,12 @@ fun HomeScreen(repo: Repo, act: Actions) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuickTile("bolt", "كشف نقاط", "نقاط كهربائية بالغرف", Modifier.weight(1f)) { act.newReport(T_PTS, "") }
                 QuickTile("tools", "تجميع الكميات", "إجمالي من كل الكشوف", Modifier.weight(1f)) { act.goTab(3) }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickTile("wm", "استوديو العلامة المائية", "شعارنا على صورك تلقائياً", Modifier.weight(1f)) { act.openStudio() }
+                QuickTile("chart", "الإحصائيات", "أرقام وبيانات حقيقية", Modifier.weight(1f)) { act.goTab(4) }
             }
         }
         val recent = repo.projects.take(3)
@@ -328,6 +337,16 @@ fun ProjectsScreen(repo: Repo, act: Actions) {
 }
 
 /* ───────── الكشوف ───────── */
+/** مطابقة البحث: الرقم، المشروع، العميل، الموقع، الملاحظات، أسماء البنود. */
+fun matchesReport(r: Report, needle: String): Boolean {
+    val n = needle.trim().lowercase().removePrefix("رقم").trim()
+    if (n.isEmpty()) return true
+    if (n.all { it.isDigit() } && (r.no.toString() == n.trimStart('0') || fmtNo(r.no) == n)) return true
+    val hay = r.project + " " + r.client + " " + r.location + " " + r.notes + " " + fmtNo(r.no) + " " +
+        r.sections.joinToString(" ") { s -> s.name + " " + s.items.joinToString(" ") { it.name } }
+    return hay.lowercase().contains(needle.trim().lowercase())
+}
+
 @Composable
 fun ReportsScreen(repo: Repo, act: Actions, projectFilter: String, onProjectFilter: (String) -> Unit) {
     val p = LocalPal.current
@@ -339,9 +358,13 @@ fun ReportsScreen(repo: Repo, act: Actions, projectFilter: String, onProjectFilt
     var list = repo.reports.filter { r ->
         (tf.isEmpty() || r.type == tf) &&
             (projectFilter.isEmpty() || r.projectId == projectFilter) &&
-            (needle.isEmpty() || (r.project + " " + r.client + " " + r.location + " " + r.notes).lowercase().contains(needle))
+            (needle.isEmpty() || matchesReport(r, needle))
     }
-    list = if (sort == "name") list.sortedBy { it.project } else list.sortedByDescending { it.updated }
+    list = when (sort) {
+        "name" -> list.sortedBy { it.project }
+        "no" -> list.sortedByDescending { it.no }
+        else -> list.sortedByDescending { it.updated }
+    }
     Page {
         item {
             Heading("الكشوف") {
@@ -351,7 +374,7 @@ fun ReportsScreen(repo: Repo, act: Actions, projectFilter: String, onProjectFilt
                 }
             }
         }
-        item { AGField(null, q, { q = it }, placeholder = "ابحث في الكشوف…") }
+        item { AGField(null, q, { q = it }, placeholder = "ابحث بالرقم أو الاسم أو العميل أو المادة…") }
         item {
             ChipRow {
                 Chip("الكل (${repo.reports.size})", tf.isEmpty()) { tf = "" }
@@ -359,6 +382,7 @@ fun ReportsScreen(repo: Repo, act: Actions, projectFilter: String, onProjectFilt
                 Chip("نقاط", tf == T_PTS) { tf = if (tf == T_PTS) "" else T_PTS }
                 Chip("الأحدث", sort == "new") { sort = "new" }
                 Chip("الاسم", sort == "name") { sort = "name" }
+                Chip("الرقم", sort == "no") { sort = "no" }
             }
         }
         if (pf != null) item {
@@ -386,6 +410,7 @@ fun ReportsScreen(repo: Repo, act: Actions, projectFilter: String, onProjectFilt
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Badge(if (r.type == T_MAT) "مواد" else "نقاط", if (r.type == T_MAT) Tone.Gold else Tone.Info, if (r.type == T_MAT) "box" else "bolt")
                         Text(r.date, color = p.muted, fontSize = 12.sp)
+                        Text("رقم " + fmtNo(r.no), color = p.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -396,7 +421,7 @@ fun ReportsScreen(repo: Repo, act: Actions, projectFilter: String, onProjectFilt
                     GButton("تصدير", { act.shareReport(r.id) }, Modifier.weight(1.3f), icon = "share", style = BStyle.Primary, small = true)
                     GButton("نسخ", { repo.duplicateReport(r.id); act.toast("تم نسخ الكشف") }, Modifier.weight(1f), icon = "copy", small = true)
                     GButton("حذف", {
-                        act.confirm("حذف الكشف؟", "سيُحذف هذا الكشف نهائياً.") { repo.deleteReport(r.id); act.toast("تم الحذف") }
+                        act.confirm("حذف الكشف؟", "سيُحذف هذا الكشف نهائياً.") { act.undoable("تم حذف الكشف") { repo.deleteReport(r.id) } }
                     }, Modifier.weight(1f), icon = "trash", style = BStyle.Danger, small = true)
                 }
             }
@@ -406,7 +431,36 @@ fun ReportsScreen(repo: Repo, act: Actions, projectFilter: String, onProjectFilt
 
 /* ───────── الأدوات: تجميع الكميات من كل الكشوف ───────── */
 @Composable
-fun ToolsScreen(repo: Repo, act: Actions) {
+fun ToolsScreen(repo: Repo, act: Actions, mode: Int, onMode: (Int) -> Unit, studio: StudioState) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SegCard("tools", "تجميع الكميات", mode == 0, Modifier.weight(1f)) { onMode(0) }
+            SegCard("wm", "استوديو العلامة المائية", mode == 1, Modifier.weight(1f)) { onMode(1) }
+        }
+        Box(Modifier.weight(1f)) {
+            if (mode == 0) AggregatePage(repo, act) else StudioScreen(repo, act, studio)
+        }
+    }
+}
+
+@Composable
+fun SegCard(icon: String, title: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val p = LocalPal.current
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier.clip(shape)
+            .background(if (on) Gold3.copy(alpha = 0.18f) else p.card)
+            .border(1.dp, if (on) Gold3 else p.cardBorder, shape)
+            .bounceClick(onClick = onClick).padding(horizontal = 10.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        Ic(icon, 20.dp, if (on) p.accent else p.muted)
+        Text(title, color = if (on) p.accent else p.muted, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+    }
+}
+
+@Composable
+fun AggregatePage(repo: Repo, act: Actions) {
     val p = LocalPal.current
     var type by rememberSaveable { mutableStateOf(T_MAT) }
     var pid by rememberSaveable { mutableStateOf("") }
@@ -502,6 +556,18 @@ fun SettingsScreen(repo: Repo, act: Actions) {
                     }, Modifier.weight(1f), icon = "trash", style = BStyle.Danger, small = true)
                 }
                 SettingRow("نسخ احتياطي تلقائي أسبوعي", "يحفظ نسخة في مجلد التنزيلات كل أسبوع") { Toggle(repo.autoBackup) { repo.changeAutoBackup(it) } }
+                Text("كل نسخة تحمل بصمة سلامة (SHA-256) يُتحقق منها قبل الاستعادة، وتُرفض النسخ التالفة.", color = p.muted, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                GButton(
+                    "استرجاع نسخة الأمان الداخلية" + if (repo.safetyTime() > 0L) " (" + dateTime(repo.safetyTime()) + ")" else "",
+                    {
+                        if (repo.lastSafety() == null) act.toast("لا توجد نسخة أمان بعد؛ تُحفظ تلقائياً قبل الاستعادة أو المسح")
+                        else act.confirm("استرجاع نسخة الأمان؟", "ستُستبدل بياناتك الحالية بآخر نسخة أمان داخلية (أُخذت قبل آخر استعادة أو مسح).") {
+                            act.toast(if (repo.restoreLastSafety()) "تم الاسترجاع" else "تعذّر الاسترجاع")
+                        }
+                    },
+                    Modifier.fillMaxWidth(), icon = "up", small = true,
+                )
             }
         }
         item {
@@ -561,7 +627,8 @@ fun SettingsScreen(repo: Repo, act: Actions) {
                 Text("المدير: " + Brand.MANAGER, color = p.muted, fontSize = 12.5.sp)
                 Text("الهاتف: " + Brand.PHONE + " (" + Brand.PHONE_NAME + ") • " + Brand.PHONE2 + " (" + Brand.PHONE2_NAME + ")", color = p.muted, fontSize = 12.5.sp)
                 Text(Brand.EMAIL, color = p.muted, fontSize = 12.5.sp)
-                Text("الإصدار 3.0.1 — تطبيق أندرويد أصلي يعمل بدون إنترنت", color = p.muted, fontSize = 12.sp)
+                val cv = repo.currentVersion()
+                Text("الإصدار ${cv.name} (رقم البناء ${cv.code}) — تطبيق أندرويد أصلي يعمل بدون إنترنت", color = p.muted, fontSize = 12.sp)
             }
         }
     }

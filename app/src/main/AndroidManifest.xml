@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- لا صلاحيات: التطبيق يعمل دون إنترنت ويحفظ الملفات عبر MediaStore (صلاحية قديمة لأندرويد 9 وأقل فقط) -->
+    <!-- لا صلاحيات حديثة: لا إنترنت، والكاميرا عبر تطبيق الكاميرا نفسه، والحفظ عبر MediaStore (صلاحية التخزين لأندرويد 9 وأقل فقط) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <queries>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="tel" /></intent>
         <intent><action android:name="android.intent.action.SENDTO" /><data android:scheme="mailto" /></intent>
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
     </queries>
 
     <application

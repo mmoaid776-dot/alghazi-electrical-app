@@ -95,7 +95,7 @@ fun Modifier.bounceClick(enabled: Boolean = true, onClick: () -> Unit): Modifier
 /* ───────── نص ذهبي لامع (الحركة في مرحلة الرسم فقط، بلا إعادة تركيب) ───────── */
 @Composable
 fun ShimmerText(text: String, size: Int, modifier: Modifier = Modifier, letterSpacing: Float = 0f, animate: Boolean = true) {
-    if (!animate) {
+    if (!animate || Session.reduceMotion) {
         Text(
             text, modifier = modifier,
             style = TextStyle(brush = goldHBrush(), fontSize = size.sp, fontWeight = FontWeight.Black, letterSpacing = letterSpacing.sp),

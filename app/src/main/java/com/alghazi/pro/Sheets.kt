@@ -87,12 +87,13 @@ fun ProjectSheet(repo: Repo, id: String?, onClose: () -> Unit, act: Actions) {
     fun save() {
         if (name.isBlank()) { act.toast("اكتب اسم المشروع"); return }
         val now = System.currentTimeMillis()
-        repo.saveProject(
+        val ok = repo.saveProject(
             Project(
                 id = ex?.id ?: newId(), name = name.trim(), client = client.trim(), location = location.trim(),
                 type = type, status = status, notes = notes.trim(), created = ex?.created ?: now, updated = now,
             ),
         )
+        if (!ok) { act.toast("تعذّر الحفظ على الهاتف، تحقق من المساحة المتاحة"); return }
         act.toast("تم حفظ المشروع")
         onClose()
     }
@@ -126,7 +127,7 @@ fun ProjectSheet(repo: Repo, id: String?, onClose: () -> Unit, act: Actions) {
         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GButton("حفظ", { save() }, Modifier.weight(1f), icon = "check", style = BStyle.Primary)
             if (ex != null) GButton("حذف", {
-                act.confirm("حذف المشروع؟", "سيُحذف المشروع وتبقى كشوفه غير مرتبطة به.") { repo.deleteProject(ex.id); act.toast("تم حذف المشروع"); onClose() }
+                act.confirm("حذف المشروع؟", "سيُحذف المشروع وتبقى كشوفه غير مرتبطة به.") { act.undoable("تم حذف المشروع") { repo.deleteProject(ex.id) }; onClose() }
             }, icon = "trash", style = BStyle.Danger)
         }
     }
@@ -149,6 +150,7 @@ class EReport(src: Report) {
     val id = src.id
     val type = src.type
     val created = src.created
+    val no = src.no
     var projectId by mutableStateOf(src.projectId)
     var client by mutableStateOf(src.client)
     var project by mutableStateOf(src.project)
@@ -165,7 +167,7 @@ class EReport(src: Report) {
         id = id, type = type, projectId = projectId, client = client.trim(), project = project.trim(), location = location.trim(),
         date = date.trim(), notes = notes.trim(),
         sections = sections.map { s -> Section(s.id, s.name.trim(), s.items.map { it.toItem() }) },
-        created = created, updated = updated,
+        created = created, updated = updated, no = no,
     )
 }
 
@@ -211,21 +213,32 @@ fun EditorSheet(repo: Repo, reportId: String?, type: String, projectId: String, 
         if (er.toReport(0L) != snap) act.confirm("تجاهل التغييرات؟", "لم تُحفظ تعديلاتك على هذا الكشف.") { onClose() } else onClose()
     }
 
-    fun save(): Report? {
+    var pv by remember { mutableStateOf<Report?>(null) }
+
+    /** الكشف بعد التنظيف (بنود فارغة تُحذف) ومعه رقمه، دون حفظ. */
+    fun build(): Report? {
         val r = er.toReport(System.currentTimeMillis())
         val cleaned = r.copy(
+            no = if (er.no > 0) er.no else repo.nextNo(),
             sections = r.sections
                 .map { s -> s.copy(items = s.items.filter { it.name.isNotBlank() }) }
                 .filter { it.items.isNotEmpty() || it.name.isNotBlank() },
         )
         if (cleaned.sections.all { it.items.isEmpty() }) { act.toast("أضف بنداً واحداً على الأقل"); return null }
-        repo.saveReport(cleaned)
         return cleaned
+    }
+
+    fun save(): Report? {
+        val c = build() ?: return null
+        val s = repo.saveReport(c)
+        if (repo.saveError) { act.toast("تعذّر الحفظ على الهاتف، تحقق من المساحة المتاحة"); return null }
+        return s
     }
 
     Sheet(::tryClose) {
         SheetTitle(
-            (if (isNew) "كشف جديد" else "تعديل الكشف") + " — " + (if (rType == T_MAT) "مواد" else "نقاط"),
+            (if (isNew) "كشف جديد" else "تعديل الكشف") + " — " + (if (rType == T_MAT) "مواد" else "نقاط") +
+                " — رقم " + fmtNo(if (er.no > 0) er.no else repo.nextNo()),
             ::tryClose,
         )
         LazyColumn(
@@ -313,6 +326,7 @@ fun EditorSheet(repo: Repo, reportId: String?, type: String, projectId: String, 
                 "الإجمالي: " + quantitySummary(er.toReport(0L)),
                 color = p.accent, fontWeight = FontWeight.Black, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
+            GButton("معاينة الكشف قبل الحفظ", { pv = build() }, Modifier.fillMaxWidth(), icon = "image", small = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GButton("حفظ", {
                     if (save() != null) { act.toast("تم حفظ الكشف"); onClose() }
@@ -322,6 +336,48 @@ fun EditorSheet(repo: Repo, reportId: String?, type: String, projectId: String, 
                     if (s != null) { onClose(); act.shareReport(s.id) }
                 }, Modifier.weight(1f), icon = "share", style = BStyle.Gold)
             }
+        }
+    }    pv?.let { r ->
+        PreviewSheet(
+            r, { pv = null },
+            { if (save() != null) { pv = null; act.toast("تم حفظ الكشف"); onClose() } },
+        )
+    }
+}
+
+
+/** معاينة الكشف كما سيُصدَّر (نفس مخطِّط PDF/PNG) قبل الحفظ. */
+@Composable
+fun PreviewSheet(r: Report, onBack: () -> Unit, onSave: () -> Unit) {
+    val p = LocalPal.current
+    val ctx = LocalContext.current
+    var img by remember { mutableStateOf<ImageBitmap?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val bmp = withContext(Dispatchers.Default) {
+            try {
+                val bytes = ReportLayout(ctx.applicationContext, r).renderPng()
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap()
+            } catch (e: Throwable) { null }
+        }
+        if (bmp == null) failed = true else img = bmp
+    }
+    Sheet(onBack) {
+        SheetTitle("معاينة الكشف — رقم " + fmtNo(r.no), onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 6.dp)) {
+            val im = img
+            if (failed) Empty("alert", "تعذّر تجهيز المعاينة")
+            else if (im == null) Empty("image", "جارٍ تجهيز المعاينة…")
+            else Image(
+                im, null,
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Gold3.copy(alpha = 0.5f), RoundedCornerShape(14.dp)),
+                contentScale = ContentScale.FillWidth,
+            )
+            Spacer(Modifier.height(14.dp))
+        }
+        Row(Modifier.fillMaxWidth().background(p.sheet).padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GButton("رجوع للتعديل", onBack, Modifier.weight(1f), icon = "edit")
+            GButton("حفظ", onSave, Modifier.weight(1f), icon = "check", style = BStyle.Primary)
         }
     }
 }
@@ -342,7 +398,7 @@ fun ShareSheet(repo: Repo, reportId: String, onClose: () -> Unit, act: Actions) 
     var png by remember { mutableStateOf<ByteArray?>(null) }
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
     val base = remember {
-        "كشف-" + r.project.ifBlank { r.client }.ifBlank { "المركز-التقني" } + "-" + r.date.replace('/', '-')
+        "كشف-" + fmtNo(r.no) + "-" + r.project.ifBlank { r.client }.ifBlank { "المركز-التقني" } + "-" + r.date.replace('/', '-')
     }
 
     LaunchedEffect(Unit) {
@@ -364,13 +420,13 @@ fun ShareSheet(repo: Repo, reportId: String, onClose: () -> Unit, act: Actions) 
             busy = true
             val res = withContext(Dispatchers.Default) { try { layout.renderPdf() } catch (e: Throwable) { null } }
             busy = false
-            if (res == null) act.toast("تعذّر إنشاء PDF") else block(res)
+            if (res == null) act.toast("تعذّر إنشاء PDF") else { repo.noteExport(); block(res) }
         }
     }
 
     fun withPng(block: (ByteArray) -> Unit) {
         val b = png
-        if (b == null) act.toast("لحظة… الصورة قيد التجهيز") else block(b)
+        if (b == null) act.toast("لحظة… الصورة قيد التجهيز") else { repo.noteExport(); block(b) }
     }
 
     Sheet(onClose) {
