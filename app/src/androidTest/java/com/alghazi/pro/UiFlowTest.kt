@@ -53,8 +53,9 @@ class UiFlowTest {
         } catch (e: Throwable) {
             Ci.log("TIMEOUT waiting for: $t")
             try { Ci.log(rule.onRoot().printToString(80)) } catch (_: Throwable) {}
-            try { Ci.save("ui_TIMEOUT", rule.onRoot().captureToImage().asAndroidBitmap(), 720) } catch (_: Throwable) {}
-            throw e
+            var tree = ""
+            try { tree = rule.onRoot().printToString(60) } catch (_: Throwable) {}
+            throw AssertionError("TIMEOUT waiting for [$t]\n" + tree.take(6000), e)
         }
     }
 
