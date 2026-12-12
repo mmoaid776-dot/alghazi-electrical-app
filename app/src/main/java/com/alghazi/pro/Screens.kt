@@ -449,7 +449,7 @@ fun SegCard(icon: String, title: String, on: Boolean, modifier: Modifier = Modif
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier.clip(shape)
-            .background(if (on) Gold3.copy(alpha = 0.18f) else p.card)
+            .then(if (on) Modifier.background(Gold3.copy(alpha = 0.18f)) else Modifier.background(p.card))
             .border(1.dp, if (on) Gold3 else p.cardBorder, shape)
             .bounceClick(onClick = onClick).padding(horizontal = 10.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

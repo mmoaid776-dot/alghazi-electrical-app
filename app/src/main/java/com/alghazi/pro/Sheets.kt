@@ -337,7 +337,8 @@ fun EditorSheet(repo: Repo, reportId: String?, type: String, projectId: String, 
                 }, Modifier.weight(1f), icon = "share", style = BStyle.Gold)
             }
         }
-    }    pv?.let { r ->
+    }
+    pv?.let { r ->
         PreviewSheet(
             r, { pv = null },
             { if (save() != null) { pv = null; act.toast("تم حفظ الكشف"); onClose() } },
