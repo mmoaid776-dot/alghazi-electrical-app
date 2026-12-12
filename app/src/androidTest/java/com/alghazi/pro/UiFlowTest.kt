@@ -73,7 +73,10 @@ class UiFlowTest {
         waitText("ابحث بالاسم أو العميل أو الموقع")
         rule.onNodeWithText("مشروع").performClick()
         waitText("مشروع جديد")
-        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("فيلا الاختبار")
+        run {
+            val n = rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size
+            rule.onAllNodes(hasSetTextAction())[n - 4].performTextInput("فيلا الاختبار")
+        }
         shot("02_project_sheet")
         rule.onAllNodesWithText("حفظ").onFirst().performClick()
         waitText("تم حفظ المشروع")
@@ -88,9 +91,9 @@ class UiFlowTest {
         waitText("رقم 0001")
         val fields = rule.onAllNodes(hasSetTextAction())
         val n = fields.fetchSemanticsNodes().size
-        assertTrue("editor fields=$n", n >= 7)
-        fields[5].performTextInput("مفتاح مزدوج")
-        fields[6].performTextInput("12")
+        assertTrue("editor fields=$n", n >= 8)
+        fields[6].performTextInput("مفتاح مزدوج")
+        fields[7].performTextInput("12")
         shot("04_editor")
         rule.onNodeWithText("معاينة الكشف قبل الحفظ").performClick()
         waitText("معاينة الكشف — رقم 0001")
