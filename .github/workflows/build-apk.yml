@@ -5,6 +5,9 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -54,3 +57,14 @@ jobs:
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
+
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          cp "$APK" AL-GHAZI-PRO-4.0.0.apk
+          cp app/build/outputs/bundle/release/*.aab AL-GHAZI-PRO-4.0.0.aab
+          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create latest AL-GHAZI-PRO-4.0.0.apk AL-GHAZI-PRO-4.0.0.aab \
+            --title "AL GHAZI PRO 4.0.0 (40)" --notes "APK للتثبيت على الهاتف، وAAB لمتجر Google Play. التوقيع مؤقت ما لم تُضف أسرار KEYSTORE." --target "${{ github.sha }}"
