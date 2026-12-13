@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.alghazi.pro.ExportRepoTest" tests="23" failures="0" errors="0" skipped="0" time="30.274" timestamp="2026-12-13T11:01:08" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 11" />
+    <property name="flavor" value="" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="usageCountersAndVersions" classname="com.alghazi.pro.ExportRepoTest" time="0.054" />
+  <testcase name="legacyDataGetsNumberedByCreationOrder" classname="com.alghazi.pro.ExportRepoTest" time="0.049" />
+  <testcase name="backupRoundTripAndTamperRejected" classname="com.alghazi.pro.ExportRepoTest" time="0.027" />
+  <testcase name="safetySnapshotAndUndo" classname="com.alghazi.pro.ExportRepoTest" time="0.028" />
+  <testcase name="shareTextHasNumber" classname="com.alghazi.pro.ExportRepoTest" time="0.005" />
+  <testcase name="searchMatchesNumberNameAndItems" classname="com.alghazi.pro.ExportRepoTest" time="0.0" />
+  <testcase name="projectEditPropagatesAndPersists" classname="com.alghazi.pro.ExportRepoTest" time="0.03" />
+  <testcase name="legacyWebBackupStillRestores" classname="com.alghazi.pro.ExportRepoTest" time="0.0" />
+  <testcase name="pdfMultiPageRepeatsHeaderAndNoClipping" classname="com.alghazi.pro.ExportRepoTest" time="0.76" />
+  <testcase name="pngAndPdfSmallReport" classname="com.alghazi.pro.ExportRepoTest" time="0.526" />
+  <testcase name="autoNumberingSequentialNoReuseAndStableOnEdit" classname="com.alghazi.pro.ExportRepoTest" time="0.028" />
+  <testcase name="statsComputedFromRealData" classname="com.alghazi.pro.ExportRepoTest" time="0.001" />
+  <testcase name="fullFlow" classname="com.alghazi.pro.UiFlowTest" time="22.518" />
+  <testcase name="exifRotate180IsApplied" classname="com.alghazi.pro.WatermarkTest" time="0.232" />
+  <testcase name="smallLandscapeDarkJpg" classname="com.alghazi.pro.WatermarkTest" time="0.401" />
+  <testcase name="saveToGalleryCreatesNewCopy" classname="com.alghazi.pro.WatermarkTest" time="0.21" />
+  <testcase name="hiResLandscapeJpg" classname="com.alghazi.pro.WatermarkTest" time="0.6" />
+  <testcase name="smallPortraitLightJpg" classname="com.alghazi.pro.WatermarkTest" time="0.127" />
+  <testcase name="invalidInputFailsCleanly" classname="com.alghazi.pro.WatermarkTest" time="0.0" />
+  <testcase name="squareLightJpg" classname="com.alghazi.pro.WatermarkTest" time="0.202" />
+  <testcase name="exifRotate90IsApplied" classname="com.alghazi.pro.WatermarkTest" time="0.252" />
+  <testcase name="portraitDarkPng" classname="com.alghazi.pro.WatermarkTest" time="1.381" />
+  <testcase name="landscapeLightPng" classname="com.alghazi.pro.WatermarkTest" time="1.281" />
+</testsuite>
