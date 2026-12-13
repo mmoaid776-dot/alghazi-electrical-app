@@ -3,6 +3,10 @@ package com.alghazi.pro
 import android.content.Context
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.and
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -89,11 +93,12 @@ class UiFlowTest {
         rule.onAllNodesWithText("مواد").onFirst().performClick()
         waitText("كشف جديد")
         waitText("رقم 0001")
-        val fields = rule.onAllNodes(hasSetTextAction())
-        val n = fields.fetchSemanticsNodes().size
-        assertTrue("editor fields=$n", n >= 8)
-        fields[6].performTextInput("مفتاح مزدوج")
-        fields[7].performTextInput("12")
+        val nameF = hasSetTextAction() and hasText("اسم المادة")
+        val qtyF = hasSetTextAction() and hasText("0")
+        try { rule.onAllNodes(hasScrollAction()).onLast().performScrollToNode(nameF) } catch (_: Throwable) {}
+        rule.waitUntil(10000) { rule.onAllNodes(nameF).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(nameF).onFirst().performTextInput("مفتاح مزدوج")
+        rule.onAllNodes(qtyF).onFirst().performTextInput("12")
         shot("04_editor")
         rule.onNodeWithText("معاينة الكشف قبل الحفظ").performClick()
         waitText("معاينة الكشف — رقم 0001")
