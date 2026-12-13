@@ -111,7 +111,8 @@ class UiFlowTest {
         // بحث بالرقم
         rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("1")
         rule.waitForIdle()
-        waitText("فيلا")
+        waitText("رقم 0001")
+        waitText("12 قطعة")
         // ملاحظة: الكشف أُنشئ بلا مشروع مرتبط فقد يكون العنوان "كشف بدون عنوان"
 
         // الإحصائيات
