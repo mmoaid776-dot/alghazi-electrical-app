@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
@@ -48,7 +49,23 @@ class UiFlowTest {
         Ci.save("ui_$name", rule.onRoot().captureToImage().asAndroidBitmap(), 720)
     }
 
-    private fun tab(i: Int) { rule.onNodeWithTag("nav_$i").performClick(); rule.waitForIdle() }
+    private fun tab(i: Int) {
+        rule.waitUntil(20000) { rule.onAllNodesWithTag("nav_$i").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("nav_$i").performClick(); rule.waitForIdle()
+    }
+
+    /** ينتقل إلى تبويب ويعيد المحاولة إن كانت شاشة البداية ما زالت تغطي الواجهة. */
+    private fun goTab(i: Int, marker: String) {
+        repeat(6) {
+            tab(i)
+            try { rule.waitUntil(4000) { rule.onAllNodesWithText(marker, substring = true).fetchSemanticsNodes().isNotEmpty() }; return } catch (_: Throwable) {}
+        }
+        waitText(marker)
+    }
+
+    private fun scrollToText(t: String) {
+        try { rule.onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText(t, substring = true)) } catch (_: Throwable) {}
+    }
 
     private fun waitText(t: String, timeout: Long = 20000) {
         try {
@@ -72,8 +89,7 @@ class UiFlowTest {
         shot("01_home")
 
         // مشروع جديد
-        tab(1)
-        waitText("ابحث بالاسم أو العميل أو الموقع")
+        goTab(1, "ابحث بالاسم أو العميل أو الموقع")
         rule.onNodeWithText("مشروع").performClick()
         waitText("مشروع جديد")
         run {
@@ -87,8 +103,7 @@ class UiFlowTest {
         shot("03_projects")
 
         // كشف مواد جديد
-        tab(2)
-        waitText("ابحث بالرقم")
+        goTab(2, "ابحث بالرقم")
         rule.onAllNodesWithText("مواد").onFirst().performClick()
         waitText("كشف جديد")
         waitText("رقم 0001")
@@ -130,9 +145,11 @@ class UiFlowTest {
         // الإعدادات + حفظ نسخة احتياطية فعلية في التنزيلات + المظهر الفاتح
         tab(5)
         waitText("البيانات والنسخ الاحتياطي")
+        scrollToText("حفظ نسخة")
         rule.onNodeWithText("حفظ نسخة").performClick()
         waitText("تم حفظ النسخة في مجلد التنزيلات")
         shot("09_settings")
+        scrollToText("فاتح")
         rule.onNodeWithText("فاتح").performClick()
         tab(0)
         shot("10_home_light")
