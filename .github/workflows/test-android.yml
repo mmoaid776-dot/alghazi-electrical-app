@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: phone, api: 34, profile: pixel_6 }
+          - { name: phone, api: 33, profile: pixel_6 }
           - { name: small, api: 30, profile: Nexus 4 }
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +40,7 @@ jobs:
         run: gradle --no-daemon :app:assembleDebugAndroidTest
 
       - name: Run instrumented tests
+        timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
